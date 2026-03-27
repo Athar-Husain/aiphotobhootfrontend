@@ -30,8 +30,11 @@ const ThemeSelect = ({
       formData.append("gender", gender);
       formData.append("theme", selectedTheme);
 
+      //   const res = await axios.post(
+      //     `${import.meta.env.VITE_API_URL}/api/avatar/generate`,
+      //     formData,
       const res = await axios.post(
-        `${import.meta.env.VITE_API_URL}/api/avatar/generate`,
+        `https://lightgoldenrodyellow-opossum-165218.hostingersite.com/api/avatar/generate`,
         formData,
         {
           headers: { "Content-Type": "multipart/form-data" },

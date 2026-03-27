@@ -1,60 +1,76 @@
+// src/components/CameraModule.jsx
 import React, { useState, useEffect, useRef } from "react";
-import {
-  Zap,
-  ArrowRight,
-  User,
-  UserRound,
-  Camera,
-  RotateCcw,
-  Zap as ZapIcon,
-  MapPin,
-} from "lucide-react";
+import { Camera } from "lucide-react";
 
 const CameraModule = ({ onCapture }) => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const [isReady, setIsReady] = useState(false);
+  const [error, setError] = useState(null);
 
+  // Start camera on mount
   useEffect(() => {
     let stream = null;
-    const start = async () => {
+
+    const startCamera = async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: "user", width: 1280, height: 720 },
+          audio: false,
         });
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           setIsReady(true);
         }
-      } catch (e) {
-        console.error("Camera error:", e);
+      } catch (err) {
+        console.error("Camera error:", err);
+        setError(err.message || "Unable to access camera");
+        setIsReady(false);
       }
     };
-    start();
-    return () => stream?.getTracks().forEach((t) => t.stop());
+
+    startCamera();
+
+    // Cleanup on unmount
+    return () => {
+      stream?.getTracks().forEach((track) => track.stop());
+    };
   }, []);
 
+  // Capture image from video
   const capture = () => {
-    if (videoRef.current && canvasRef.current) {
-      const canvas = canvasRef.current;
-      const video = videoRef.current;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext("2d");
-      // Mirrored capture
-      ctx.translate(canvas.width, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(video, 0, 0);
-      onCapture(canvas.toDataURL("image/jpeg", 0.85));
-    }
+    if (!isReady || !videoRef.current || !canvasRef.current) return;
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext("2d");
+    // Mirror image for selfie effect
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0);
+
+    const imageData = canvas.toDataURL("image/jpeg", 0.85);
+    onCapture(imageData);
   };
 
   return (
-    <div className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden rounded-[3rem] border-4 border-white/10 shadow-2xl">
+    <div className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden rounded-3xl border-4 border-white/10 shadow-2xl">
+      {error && (
+        <div className="absolute inset-0 flex items-center justify-center text-red-500 text-center px-4">
+          <p>{error}</p>
+        </div>
+      )}
+
+      {/* Video stream */}
       <video
         ref={videoRef}
         autoPlay
         playsInline
+        muted
         className="w-full h-full object-cover scale-x-[-1] brightness-110 contrast-110"
       />
       <canvas ref={canvasRef} className="hidden" />
@@ -79,6 +95,7 @@ const CameraModule = ({ onCapture }) => {
         </div>
       </div>
 
+      {/* Capture Button */}
       <div className="absolute bottom-10 left-0 right-0 flex justify-center">
         <button
           onClick={capture}
@@ -90,6 +107,7 @@ const CameraModule = ({ onCapture }) => {
         </button>
       </div>
 
+      {/* Reticle Scan Animation */}
       <style>{`
         @keyframes scan {
           0% { transform: translateY(-140px); opacity: 0; }
